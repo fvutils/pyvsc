@@ -58,6 +58,7 @@ class CoverpointModel(CoverItemBase):
         self.n_illegal_bins = 0
         self.unhit_s : Set[int] = set()
         self.hit_l : List[int] = []
+        self._sampled_bins : List[int] = []
         self.hit_ignore_l : List[int] = []
         self.hit_illegal_l : List[int] = []
         self.bin_model_l = []
@@ -183,6 +184,7 @@ class CoverpointModel(CoverItemBase):
         return self.coverage
         
     def sample(self):
+        self._sampled_bins.clear()
         if self.iff is not None and not self.iff_val_cache_valid:
             self.iff_val_cache_valid = True
             self.iff_val_cache = bool(self.iff.val())
@@ -206,6 +208,7 @@ class CoverpointModel(CoverItemBase):
         """Called by a bin to signal that an uncovered bin has been covered"""
         self.coverage_calc_valid = False
         if bin_type == CoverpointBinType.Bins:
+            self._sampled_bins.append(bin_idx)
             if bin_idx in self.unhit_s:
                 self.parent.coverage_ev(self, bin_idx)
                 self.unhit_s.remove(bin_idx)
@@ -270,11 +273,8 @@ class CoverpointModel(CoverItemBase):
         return b.get_bin_name(idx)
     
     def get_hit_bins(self, bin_l):
-        bin_idx = 0
-        for b in self.bin_model_l:
-            if b.hit_idx() != -1:
-                bin_l.append(bin_idx + b.hit_idx())
-            bin_idx += b.n_bins()
+        """Append the regular bin indices hit by the most recent sample."""
+        bin_l.extend(self._sampled_bins)
 
     def equals(self, oth:'CoverpointModel')->bool:
         eq = True
