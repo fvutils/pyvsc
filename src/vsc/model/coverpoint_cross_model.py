@@ -21,6 +21,7 @@
 
 import dataclasses as dc
 import random
+from itertools import product
 from typing import Set, Tuple, List
 
 from vsc.model.coveritem_base import CoverItemBase
@@ -267,32 +268,18 @@ class CoverpointCrossModel(CoverItemBase):
             self.iff_val_cache = bool(self.iff.val())
             self.iff_val_cache_valid = True
         
-        have_cp_hit = self.iff_val_cache
-        key_m = []
-        if have_cp_hit:
-            for cp in self.coverpoint_model_l:
-                have_bin_hit = False
-                if cp.iff_val_cache:
-                    idx = 0
-                    for b in cp.bin_model_l:
-                        if b.hit_idx() != -1:
-                            key_m.append(b.hit_idx() + idx)
-                            have_bin_hit = True
-                            break
-                        else:
-                            idx += b.get_n_bins()
-                    
-                    if have_bin_hit:
-                        have_cp_hit = True
-                    else:
-                        have_cp_hit = False
-                        break
-                else:
-                    have_cp_hit = False
-                    break
-            
-        if have_cp_hit:
-            key = tuple(key_m)
+        if not self.iff_val_cache:
+            return
+
+        hits_per_coverpoint = []
+        for cp in self.coverpoint_model_l:
+            hits = []
+            cp.get_hit_bins(hits)
+            if not hits:
+                return
+            hits_per_coverpoint.append(hits)
+
+        for key in product(*hits_per_coverpoint):
             bin_idx = self.tuple2idx_m[key]
             self.hit_l[bin_idx] += 1
             if self.get_bin_illegal(bin_idx):

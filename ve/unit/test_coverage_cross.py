@@ -11,6 +11,33 @@ import random
 
 
 class TestCoverageCross(VscTestCase):
+
+    def test_cross_samples_all_matching_bins(self):
+        @vsc.covergroup
+        class Cg:
+            def __init__(self):
+                self.with_sample(dict(a=vsc.uint8_t(), b=vsc.uint8_t()))
+                self.cp_a = vsc.coverpoint(self.a, bins={
+                    "bit0": vsc.wildcard_bin("0b???????1"),
+                    "bit1": vsc.wildcard_bin("0b??????1?"),
+                })
+                self.cp_b = vsc.coverpoint(self.b, bins={
+                    "low": vsc.bin([0, 7]),
+                    "three": vsc.bin(3),
+                })
+                self.ab = vsc.cross([self.cp_a, self.cp_b])
+
+        cg = Cg()
+        cg.sample(3, 3)   # Both bins match on both axes.
+        cg.sample(1, 3)   # Only bit0 matches on the first axis.
+        cg.sample(3, 10)  # No bin matches on the second axis.
+        cross = cg.ab.model
+        hits = {cross.get_bin_name(i): cross.get_bin_hits(i)
+                for i in range(cross.get_n_bins())}
+        self.assertEqual(hits, {
+            "<bit0,low>": 2, "<bit0,three>": 2,
+            "<bit1,low>": 1, "<bit1,three>": 1,
+        })
     
     def test_bin_names_int_enum(self):
         
