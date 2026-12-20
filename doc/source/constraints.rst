@@ -683,3 +683,26 @@ access or modify rand_mode.
        
 
 
+
+A `rand_mode` change made in `pre_randomize` applies to that randomization
+call, as in SystemVerilog.
+
+Setting `rand_mode` on a `randobj` instance (SystemVerilog `obj.rand_mode(0)`)
+applies to every rand-qualified field of the object, including nested
+`rand_attr` objects. The object's constraints still apply, with the held
+values. A nested `rand_attr` object with its rand mode off is not randomized,
+and its constraints are not solved. Reading `obj.rand_mode` returns True only
+when all of the object's rand fields are enabled.
+
+.. code-block:: python3
+
+    @vsc.randobj
+    class outer(object):
+
+        def __init__(self):
+            self.inner = vsc.rand_attr(my_item())
+            self.c = vsc.rand_bit_t(8)
+
+        def pre_randomize(self):
+            # Hold all of inner's fields for this call
+            self.inner.rand_mode = False

@@ -51,6 +51,13 @@
   loaded into the solver, so field values it sets (and `set_rand_mode` /
   `set_constraint_mode`) also apply to the same call, and it runs once per
   call.
+- (#266) - Object-level `rand_mode` works on a `@vsc.randobj`:
+  `obj.rand_mode = False` turns off every rand field of the object, nested
+  `rand_attr` objects included (SV `obj.rand_mode(0)`). It used to have no
+  effect and made later `randomize_with()` calls raise `AttributeError`. On the
+  dataclass front-end, `set_rand_mode("sub", False)` on a nested rand object
+  (or a list of them) now takes effect: the nested object is not randomized,
+  and its constraints are not solved.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 

@@ -348,10 +348,13 @@ def _coerce(fd, v):
     return v if fd.signed else (v & ((1 << fd.bits) - 1))
 
 
-def _apply_node(node, obj):
+def _apply_node(node, obj, force=False):
     """Set each field model's current value (from ``obj``) and rand_mode (from any
     per-instance override), recursing into composite children. Run on every solve
-    so model reuse stays correct (and tracks a replaced nested instance)."""
+    so model reuse stays correct (and tracks a replaced nested instance).
+
+    ``force`` copies every value in, skipping nothing: set when the parent has
+    turned rand_mode off for this composite, so its rand fields are state."""
     node.obj = obj
     type_model = node.tm
     field_models = node.field_models
@@ -362,7 +365,7 @@ def _apply_node(node, obj):
     # and for one further apply after any override, so this node's models get
     # their `rand_mode` restored to True rather than inheriting a previous
     # instance's False.
-    if rand_mode is not None:
+    if rand_mode is not None or force:
         node.rm_dirty = True
         skip = None
     elif node.rm_dirty:
@@ -377,19 +380,29 @@ def _apply_node(node, obj):
             continue
         if skip is not None and fd.name in skip:
             continue
-        if fd.is_composite:
-            _apply_node(node.children[fd.name], getattr(obj, fd.name))
-            continue
-        if fd.is_array and fd.elem_comp_cls is not None:
-            if fd.is_rand_sz:
+        if fd.is_composite or (fd.is_array and fd.elem_comp_cls is not None):
+            # rand_mode on a composite field (or a composite array) acts on
+            # the handle, as SV var.rand_mode() does: when off, the nested
+            # objects are not randomized (their fields are state) and their
+            # constraints are not solved (#266).
+            sub_force = force
+            if fd.is_rand:
+                enabled = not (rand_mode is not None
+                               and rand_mode.get(fd.name) is False)
+                field_models[fd.name].rand_mode = enabled
+                sub_force = force or not enabled
+            if fd.is_composite:
+                _apply_node(node.children[fd.name], getattr(obj, fd.name),
+                            sub_force)
+            elif fd.is_rand_sz:
                 # Random-size: obj.<arr> may have been truncated to the last
                 # solved size, so refresh every pre-allocated element from the
                 # instance the cached node already holds (not the truncated list).
                 for en in node.children[fd.name]:
-                    _apply_node(en, en.obj)
+                    _apply_node(en, en.obj, sub_force)
             else:
                 for en, eo in zip(node.children[fd.name], getattr(obj, fd.name)):
-                    _apply_node(en, eo)
+                    _apply_node(en, eo, sub_force)
             continue
         fm = field_models[fd.name]
         enabled = True

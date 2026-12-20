@@ -33,6 +33,7 @@ from vsc.model.field_composite_model import FieldCompositeModel
 from vsc.model.constraint_block_model import ConstraintBlockModel
 from vsc.model.randomizer import Randomizer
 from vsc.model.field_scalar_model import FieldScalarModel
+from vsc.model.field_model import note_rand_mode_change
 from vsc.model.source_info import SourceInfo
 from vsc.types import type_base, field_info, list_t, rangelist
 from vsc.model.solve_failure import SolveFailure
@@ -98,8 +99,6 @@ class _randobj:
                     # We're not in an expression, so the user
                     # wants the value of this field
                     ret = ret.get_val()
-                elif a == "rand_mode":
-                    ret = self._int_rand_info.rand_mode
                 elif isinstance(ret, (constraint_t,dynamic_constraint_t)):
                     if not is_expr_mode():
                         # The constraint_t wrapper is per-type. In regular
@@ -154,10 +153,24 @@ class _randobj:
                                 "Cannot assign a %s to rangelist field '%s'; "
                                 "assign a vsc.rangelist or a list of values/ranges"
                                 % (type(val).__name__, field))
-                    elif field == "rand_mode":
-                        self._int_rand_info.rand_mode = bool(val)
                     else:
                         object.__setattr__(self, field, val)
+
+            # Object-level rand_mode (SV ``obj.rand_mode(en)``, IEEE 1800
+            # 18.8): applies to every declared-rand field of this object,
+            # including nested rand_attr objects. Those are disabled as
+            # handles: their fields hold their values and their constraints
+            # are not solved. The object's own constraints still apply (#266).
+            def _get_rand_mode(self):
+                return all(f.rand_mode for f in self.get_model().field_l
+                           if f.is_declared_rand)
+
+            def _set_rand_mode(self, v):
+                v = bool(v)
+                for f in self.get_model().field_l:
+                    if f.is_declared_rand:
+                        f.rand_mode = v
+                note_rand_mode_change()
 
             def get_randstate(self):
                 ro_int = self._get_ro_int()
@@ -350,6 +363,7 @@ class _randobj:
             setattr(T, "do_pre_randomize", do_pre_randomize)
             setattr(T, "do_post_randomize", do_post_randomize)
             setattr(T, "_id_fields", _id_fields)
+            setattr(T, "rand_mode", property(_get_rand_mode, _set_rand_mode))
             setattr(T, "_ro_init", True)
             
         return ret

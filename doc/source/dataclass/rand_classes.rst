@@ -126,6 +126,10 @@ Randomizing
 
 ``obj.set_rand_mode("name", False)``
    Hold a field at its current value; ``get_rand_mode`` reads the setting.
+   For a nested rand object (or a list of them), the object is not
+   randomized: its fields hold their values, its constraints are not solved
+   and its ``pre_randomize`` / ``post_randomize`` do not run.
+   ``set_rand_mode(None, False)`` applies to every rand field of the object.
 
 ``obj.set_constraint_mode("name", False)``
    Turn off a named constraint for this object; ``get_constraint_mode`` reads
