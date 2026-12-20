@@ -784,8 +784,18 @@ class coverpoint(object):
                     width = 32
                     is_signed = True
                     
+                get_val_f = self.get_val_f
+                if isinstance(self.cp_t, type_enum):
+                    # The callable returns an enum member. Map it to the
+                    # value the bins use: a plain Enum member has no int().
+                    ei = self.cp_t.enum_i
+                    user_f = get_val_f
+                    def get_val_f():
+                        v = user_f()
+                        return ei.e2v(v) if isinstance(v, Enum) else v
+
                 sample_expr = ExprRefModel(
-                    self.get_val_f, 
+                    get_val_f,
                     width,
                     is_signed)
             else:

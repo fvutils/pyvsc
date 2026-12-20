@@ -58,6 +58,9 @@
   dataclass front-end, `set_rand_mode("sub", False)` on a nested rand object
   (or a list of them) now takes effect: the nested object is not randomized,
   and its constraints are not solved.
+- (#28) - A coverpoint with a callable target and `cp_t=vsc.enum_t(e)` now
+  works when the callable returns a plain `Enum` member. Sampling raised a
+  `TypeError`; only `IntEnum` members worked.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 
