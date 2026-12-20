@@ -97,7 +97,7 @@ class ExprArraySubscriptModel(ExprModel):
     def val(self):
         index = int(self.rhs.val())
         if isinstance(self.lhs, ExprFieldRefModel):
-            return self.lhs.fm.field_l[index].val()
+            return self.lhs.fm.field_l[index].get_val()
         # After the solve every index has its value.
         from vsc.model.expr_indexed_field_ref_model import ref_alternatives
         return ref_alternatives(self, lambda _: False)[0][1].val()

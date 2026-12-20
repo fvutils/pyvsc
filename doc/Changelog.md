@@ -41,6 +41,10 @@
   list of values and ranges) to a rangelist attribute now updates the one the
   constraints use; it was silently ignored. A long membership list (1000
   entries) no longer raises `RecursionError`.
+- (#129) - A random-size list whose size is bounded by a non-random field is
+  sized from that field's current value. A field wider than 16 bits raised
+  "Max size for array ... exceeds 100000", because the bound came from the
+  field's width.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 

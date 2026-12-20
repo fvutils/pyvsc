@@ -256,22 +256,24 @@ class VariableBoundVisitor(ModelVisitor):
                     not lhs_is_nonrand and not rhs_is_nonrand):
                 return
 
-            if lhs_bounds is not None and rhs_bounds is not None:
-                # Two-sided relationship involving fields
+            if lhs_bounds is not None and rhs_bounds is not None and (
+                    lhs_is_nonrand == rhs_is_nonrand):
+                # Two-sided relationship involving fields. When only one side
+                # is random, the other is a constant for this solve: bound by
+                # its current value (below), not by its width domain (#129).
                 propagator = self.lhsvar_rhsvar_propagator(
                     lhs_bounds, 
                     e.op, 
                     rhs_bounds)
                 pass
-            elif lhs_bounds is not None:
-                # left-hand field and no right-hand field
-                if rhs_is_nonrand:
-                    propagator = self.lhsvar_rhsnre_propagator(
-                        lhs_bounds, 
-                        e.op, 
-                        e.rhs)
-            elif rhs_fm is not None:
-                # right-hand field and no left-hand field
+            elif lhs_bounds is not None and rhs_is_nonrand:
+                # left-hand field and no (random) right-hand field
+                propagator = self.lhsvar_rhsnre_propagator(
+                    lhs_bounds,
+                    e.op,
+                    e.rhs)
+            elif rhs_bounds is not None:
+                # right-hand field and no (random) left-hand field
                 if lhs_is_nonrand:
                     propagator = self.lhsnre_rhsvar_propagator(
                         e.lhs, 
