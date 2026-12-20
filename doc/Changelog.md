@@ -64,6 +64,8 @@
 - (#259) - Array subscripts in a coverpoint over a `with_sample()` list
   (`self.arr[0]`, `self.arr[self.idx]`) now work and read the list passed to
   `sample()`. Sampling raised "'ValueScalar' object is not callable".
+- (#268) - A coverpoint `iff` may join comparisons with `&`, `|` or `^`, as in
+  `iff=(self.x > 10) & (self.y < 100)`. Sampling raised a `TypeError`.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 
