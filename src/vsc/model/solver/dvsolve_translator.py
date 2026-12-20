@@ -705,40 +705,33 @@ class DvSolveExprTranslator(ModelVisitor):
     def visit_expr_in(self, e):
         # Mirror ExprInModel.build exactly, but as an ExprModel tree we then
         # translate. Each range becomes (lhs >= lo) && (lhs <= hi); scalar/field
-        # entries become equalities; all OR'd together. This reuses visit_expr_bin
-        # (so the logical/bitwise width rule applies) and avoids the native
-        # expr_in_range, which the compiler does not accept as an OR leaf.
+        # entries become equalities; all OR'd together (as a balanced tree, so a
+        # long list does not exhaust the recursion limit). This reuses
+        # visit_expr_bin (so the logical/bitwise width rule applies) and avoids
+        # the native expr_in_range, which the compiler does not accept as an OR
+        # leaf.
         from vsc.model.expr_bin_model import ExprBinModel
-        expr = None
+        from vsc.model.expr_in_model import or_terms
+        terms = []
         for r in e.rhs.rl:
             if isinstance(r, ExprRangeModel):
-                term = ExprBinModel(
+                terms.append(ExprBinModel(
                     ExprBinModel(e.lhs, BinExprType.Ge, r.lhs),
                     BinExprType.And,
-                    ExprBinModel(e.lhs, BinExprType.Le, r.rhs))
+                    ExprBinModel(e.lhs, BinExprType.Le, r.rhs)))
             elif isinstance(r, ExprFieldRefModel) and isinstance(r.fm, FieldArrayModel):
                 # 'in' over an array's elements: lhs ∈ {arr[0], …, arr[n-1]} ==
                 # OR_i (lhs == arr[i]) over the active elements — the unambiguous
                 # set-membership semantics (matches Boolector's expansion). n is
                 # the fixed size or a resolved randsz size; with a co-solved
                 # randsz size each element's term is guarded by it
-                # (_cosolved_size), as on the aggregate path. An empty active
-                # set's membership is the constant False, which the OR-fold below
-                # can't represent as a model node without spuriously reading as
-                # always-true when it is the sole rangelist entry.
+                # (_cosolved_size), as on the aggregate path. An empty array
+                # adds no term: it is the empty set for this entry.
                 from vsc.model.expr_fieldref_model import ExprFieldRefModel as _FR
                 from vsc.model.expr_literal_model import ExprLiteralModel as _Lit
                 arr = r.fm
                 guard = self._cosolved_size(arr)
                 n = self._array_elem_count(arr, all_elems=True)
-                if n < 1:
-                    # An empty array is the empty set for this entry, i.e. the
-                    # constant False as a membership-OR leaf — skip it; it changes
-                    # nothing, so `a in {<empty list>, 10, 12, 14}` reduces to
-                    # `a in {10, 12, 14}`. If it is the *sole* entry the whole `in`
-                    # is empty-set membership, handled after the loop.
-                    continue
-                term = None
                 for i in range(n):
                     eq = ExprBinModel(e.lhs, BinExprType.Eq, _FR(arr.field_l[i]))
                     if guard:
@@ -747,31 +740,24 @@ class DvSolveExprTranslator(ModelVisitor):
                         eq = ExprBinModel(ExprBinModel(
                             _FR(arr.size), BinExprType.Gt, _Lit(i, False, 32)),
                             BinExprType.And, eq)
-                    term = eq if term is None \
-                        else ExprBinModel(term, BinExprType.Or, eq)
+                    terms.append(eq)
             else:
-                term = ExprBinModel(e.lhs, BinExprType.Eq, r)
-            expr = term if expr is None else ExprBinModel(expr, BinExprType.Or, term)
-        if expr is None:
-            # No entry left (no rangelist, or only empty arrays). pyvsc gives
-            # this the literal true (ExprInModel.build), so dv-solve does too
-            # rather than defer. riscv-dv guards `rd.inside(avail_regs)` with
-            # `avail_regs.size > 0`, so every main-stream instruction hits this.
-            self._result = self._b.expr_const(1)
-        else:
-            self._result = self.translate(expr)
+                terms.append(ExprBinModel(e.lhs, BinExprType.Eq, r))
+        # No term (no rangelist, or only empty arrays): membership of the empty
+        # set is false, as in ExprInModel.build (#128). riscv-dv guards
+        # `rd.inside(avail_regs)` with `avail_regs.size > 0`, so the guarded
+        # body is false only where the guard is too.
+        self._result = self.translate(or_terms(terms))
 
     def _negated_membership(self, e_in):
         """Build the De Morgan ExprModel tree for ``!(lhs in S)`` — a conjunction
-        of per-entry negations — or ``None`` if it cannot be lowered this way:
-
-          * empty set (``!(x in {})``): leave to the generic NOT path so the
-            existing (degenerate) semantics are preserved, and
-          * membership over an array's elements: leave to ``visit_expr_in`` so it
-            raises the documented ``array`` deferral.
+        of per-entry negations; for the empty set (``!(x in {})``) that is the
+        constant true (#128). Returns ``None`` for membership over an array's
+        elements, which it leaves to ``visit_expr_in``.
         """
         from vsc.model.expr_bin_model import ExprBinModel
-        expr = None
+        from vsc.model.expr_in_model import or_terms
+        terms = []
         for r in e_in.rhs.rl:
             if isinstance(r, ExprRangeModel):
                 # !(lo <= x <= hi) == (x < lo) || (x > hi)
@@ -783,8 +769,8 @@ class DvSolveExprTranslator(ModelVisitor):
                 return None
             else:
                 term = ExprBinModel(e_in.lhs, BinExprType.Ne, r)
-            expr = term if expr is None else ExprBinModel(expr, BinExprType.And, term)
-        return expr
+            terms.append(term)
+        return or_terms(terms, BinExprType.And)
 
     # ------------------------------------------------------------------ #
     # Constraint nodes (translate to boolean roots)                        #

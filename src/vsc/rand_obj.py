@@ -34,7 +34,7 @@ from vsc.model.constraint_block_model import ConstraintBlockModel
 from vsc.model.randomizer import Randomizer
 from vsc.model.field_scalar_model import FieldScalarModel
 from vsc.model.source_info import SourceInfo
-from vsc.types import type_base, field_info, list_t
+from vsc.types import type_base, field_info, list_t, rangelist
 from vsc.model.solve_failure import SolveFailure
 from vsc.impl.constraint_proxy import ConstraintProxy
 
@@ -140,6 +140,20 @@ class _randobj:
                         fo.clear()
                         for i in val:
                             fo.append(i)
+                    elif isinstance(fo, rangelist) and \
+                            self._get_ro_int().ctor_level == 0:
+                        # Constraints hold the rangelist built at construction,
+                        # so update it in place rather than replacing it (#128).
+                        if isinstance(val, rangelist):
+                            fo.range_l.rl[:] = val.range_l.rl
+                        elif isinstance(val, (list, tuple)):
+                            fo.clear()
+                            fo.extend(val)
+                        else:
+                            raise TypeError(
+                                "Cannot assign a %s to rangelist field '%s'; "
+                                "assign a vsc.rangelist or a list of values/ranges"
+                                % (type(val).__name__, field))
                     elif field == "rand_mode":
                         self._int_rand_info.rand_mode = bool(val)
                     else:

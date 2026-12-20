@@ -438,9 +438,8 @@ def _safe_to_expr_model(value):
 class rangelist(object):
     
     def __init__(self, *args):
-        if len(args) == 0:
-            raise Exception("Empty rangelist specified")
-
+        # An empty rangelist is the empty set: 'inside' it never holds and
+        # 'not_inside' it always does. Fill it later with append()/extend() (#128).
         self.range_l = ExprRangelistModel()
         for i in range(-1,-(len(args)+1), -1):
             a = args[i]

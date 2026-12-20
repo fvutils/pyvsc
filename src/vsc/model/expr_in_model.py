@@ -31,6 +31,21 @@ from vsc.model.expr_fieldref_model import ExprFieldRefModel
 from vsc.model.field_array_model import FieldArrayModel
 from vsc.model.expr_literal_model import ExprLiteralModel
 
+def or_terms(terms, op=BinExprType.Or):
+    """Combine ``terms`` with ``op`` (Or, or And) as a balanced tree, so a long
+    membership list (a 1000-entry table) does not nest deeper than the
+    recursion limit (#128). No terms is the constant false for Or, true for And."""
+    if not terms:
+        return ExprLiteralModel(int(op == BinExprType.And), False, 1)
+    while len(terms) > 1:
+        nxt = [ExprBinModel(terms[i], op, terms[i+1])
+               for i in range(0, len(terms)-1, 2)]
+        if len(terms) % 2:
+            nxt.append(terms[-1])
+        terms = nxt
+    return terms[0]
+
+
 class ExprInModel(ExprModel):
     
     def __init__(self, lhs : ExprModel, rhs : ExprRangelistModel):
@@ -39,75 +54,51 @@ class ExprInModel(ExprModel):
         self.rhs = rhs
         
     def build(self, btor, ctx_width=-1):
-        t = None
-        expr = None
+        terms = []
         for r in self.rhs.rl:
             if isinstance(r, ExprRangeModel):
-                t = ExprBinModel(
+                terms.append(ExprBinModel(
                     ExprBinModel(self.lhs, BinExprType.Ge, r.lhs),
                     BinExprType.And,
-                    ExprBinModel(self.lhs, BinExprType.Le, r.rhs))
-            elif isinstance(r, ExprFieldRefModel):
-                if isinstance(r.fm, FieldArrayModel):
-                    # Need to build out for each element
-                    arr : FieldArrayModel = r.fm
-                    
-                    if arr.is_rand_sz:
-                        # field_l holds the elements up to the maximum size;
-                        # only the first `size` are members. When the size is
-                        # already solved it's a constant here, and Boolector
-                        # folds the guard away.
-                        for i in range(len(arr.field_l)):
-                            t = ExprBinModel(
-                                ExprBinModel(
-                                    ExprFieldRefModel(arr.size),
-                                    BinExprType.Gt,
-                                    ExprLiteralModel(i, False, 32)),
-                                BinExprType.And,
-                                ExprBinModel(
-                                    self.lhs,
-                                    BinExprType.Eq,
-                                    ExprFieldRefModel(arr.field_l[i])))
-                            if expr is None:
-                                expr = t
-                            else:
-                                expr = ExprBinModel(expr, BinExprType.Or, t)
-                    else:
-                        for i in range(int(arr.size.get_val())):
-                            t = ExprBinModel(
-                                self.lhs, 
-                                BinExprType.Eq, 
-                                ExprFieldRefModel(arr.field_l[i]))
-                            if expr is None:
-                                expr = t
-                            else:
-                                expr = ExprBinModel(expr, BinExprType.Or, t)
-                        # Clear the temporary term, so the combination code
-                        # below doesn't use it.
-                        t = None
+                    ExprBinModel(self.lhs, BinExprType.Le, r.rhs)))
+            elif isinstance(r, ExprFieldRefModel) and isinstance(r.fm, FieldArrayModel):
+                # Need to build out for each element
+                arr : FieldArrayModel = r.fm
+
+                if arr.is_rand_sz:
+                    # field_l holds the elements up to the maximum size;
+                    # only the first `size` are members. When the size is
+                    # already solved it's a constant here, and Boolector
+                    # folds the guard away.
+                    for i in range(len(arr.field_l)):
+                        terms.append(ExprBinModel(
+                            ExprBinModel(
+                                ExprFieldRefModel(arr.size),
+                                BinExprType.Gt,
+                                ExprLiteralModel(i, False, 32)),
+                            BinExprType.And,
+                            ExprBinModel(
+                                self.lhs,
+                                BinExprType.Eq,
+                                ExprFieldRefModel(arr.field_l[i]))))
                 else:
-                    t = ExprBinModel(self.lhs, BinExprType.Eq, r)
+                    for i in range(int(arr.size.get_val())):
+                        terms.append(ExprBinModel(
+                            self.lhs,
+                            BinExprType.Eq,
+                            ExprFieldRefModel(arr.field_l[i])))
             else:
-                t = ExprBinModel(self.lhs, BinExprType.Eq, r)
+                terms.append(ExprBinModel(self.lhs, BinExprType.Eq, r))
 
-            if t is not None:                
-                if expr is None:
-                    expr = t 
-                else:
-                    expr = ExprBinModel(expr, BinExprType.Or, t)
+        # No entry at all (an empty rangelist, or only empty arrays) is the
+        # empty set, which has no members: SV 'inside {}' is false (#128).
+        return or_terms(terms).build(btor)
 
-        if expr is None:
-            expr = ExprLiteralModel(1, False, 1)
-
-        from vsc.visitors.model_pretty_printer import ModelPrettyPrinter
-        return expr.build(btor) if expr is not None else None
     def val(self):
         # Same membership as build(): a range is inclusive, an array matches
-        # any of its first `size` elements, and no entry at all is true.
+        # any of its first `size` elements, and the empty set has no members.
         from vsc.model.value_bool import ValueBool
         v = int(self.lhs.val())
-        if not self.rhs.rl:
-            return ValueBool(True)
         for r in self.rhs.rl:
             if isinstance(r, ExprRangeModel):
                 if int(r.lhs.val()) <= v <= int(r.rhs.val()):

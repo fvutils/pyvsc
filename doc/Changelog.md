@@ -33,6 +33,14 @@
   dataclass front-end, `vdc.solve_order(len(self.l), self.l)` now orders the
   size before the elements; it was read as the whole list on both sides and
   raised a circular-dependency error.
+- (#128) - Empty rangelists follow SV: `x.inside(<empty>)` never holds, so the
+  solve fails, and `x.not_inside(<empty>)` always holds, on both back-ends and
+  for an empty list (`x in []` on the dataclass front-end) too. Before, the
+  `inside` was dropped and Boolector failed the `not_inside`. `vsc.rangelist()`
+  now makes an empty rangelist instead of raising. Assigning a rangelist (or a
+  list of values and ranges) to a rangelist attribute now updates the one the
+  constraints use; it was silently ignored. A long membership list (1000
+  entries) no longer raises `RecursionError`.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 

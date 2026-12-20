@@ -198,7 +198,8 @@ class TestRiscvDvShapes(VscTestCase):
         self.assertTrue(bool(ExprInModel(lit(1), rl).val()))
         self.assertTrue(bool(ExprInModel(lit(15), rl).val()))
         self.assertFalse(bool(ExprInModel(lit(5), rl).val()))
-        self.assertTrue(bool(ExprInModel(lit(5), ExprRangelistModel([])).val()))
+        # The empty set has no members (#128), as the solvers now agree.
+        self.assertFalse(bool(ExprInModel(lit(5), ExprRangelistModel([])).val()))
 
     def test_deepcopy_after_randomize(self):
         """riscv-dv deep-copies randomized objects; the copy randomizes on its own."""
