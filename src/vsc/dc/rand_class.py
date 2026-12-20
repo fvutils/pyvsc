@@ -103,7 +103,7 @@ class RandClass:
     def randomize(self, debug=0, lint=0, solve_fail_debug=0):
         tm = self._get_type_model()
         frame = sys._getframe(1)
-        composite, field_models = solve_view.get_solve_model(self, tm)
+        composite, field_models = solve_view.prepare_solve(self, tm)
         # Writeback + user post_randomize run inside do_randomize via the model's
         # rand_if (so post_randomize sees solved values and its edits stick).
         # randc fields get cyclic (no-repeat-until-exhausted) semantics layered on.

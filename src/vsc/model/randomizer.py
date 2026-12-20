@@ -34,7 +34,7 @@ from vsc.model.expr_bin_model import ExprBinModel
 from vsc.model.expr_fieldref_model import ExprFieldRefModel
 from vsc.model.expr_literal_model import ExprLiteralModel
 from vsc.model.expr_model import ExprModel
-from vsc.model.field_model import FieldModel
+from vsc.model.field_model import FieldModel, rand_mode_epoch
 from vsc.model.field_scalar_model import FieldScalarModel
 from vsc.model.field_array_model import FieldArrayModel
 from vsc.model.model_visitor import ModelVisitor
@@ -1493,9 +1493,15 @@ class Randomizer(RandIF):
                 
         # First, invoke pre_randomize on all elements
         _t = PT.now()
+        _rm_epoch = rand_mode_epoch()
         visited = []
         for fm in field_model_l:
             fm.pre_randomize(visited)
+        if rand_mode_epoch() != _rm_epoch:
+            # A pre_randomize callback changed rand_mode. Recompute
+            # is_used_rand so the change applies to this call (#136).
+            for f in field_model_l:
+                f.set_used_rand(True, 0)
         PT.add("pre_randomize", _t)
 
         if constraint_l is None:

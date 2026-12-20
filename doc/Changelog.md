@@ -45,6 +45,12 @@
   sized from that field's current value. A field wider than 16 bits raised
   "Max size for array ... exceeds 100000", because the bound came from the
   field's width.
+- (#136) - A `rand_mode` change made in `pre_randomize()` now applies to the
+  same `randomize()` call, as in SystemVerilog. It took effect one call late.
+  On the dataclass front-end, `pre_randomize()` now runs before the object is
+  loaded into the solver, so field values it sets (and `set_rand_mode` /
+  `set_constraint_mode`) also apply to the same call, and it runs once per
+  call.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 

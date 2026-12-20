@@ -28,6 +28,7 @@ from vsc.impl.enum_info import EnumInfo
 from vsc.impl.expr_mode import is_expr_mode
 from vsc.model.bin_expr_type import BinExprType
 from vsc.model.enum_field_model import EnumFieldModel
+from vsc.model.field_model import note_rand_mode_change
 from vsc.model.expr_array_subscript_model import ExprArraySubscriptModel
 from vsc.model.expr_array_sum_model import ExprArraySumModel
 from vsc.model.expr_bin_model import ExprBinModel
@@ -594,6 +595,7 @@ class type_base(object):
     @rand_mode.setter
     def rand_mode(self, v):
         self._int_field_info.model.rand_mode = bool(v)
+        note_rand_mode_change()
 
     @property
     def val(self):

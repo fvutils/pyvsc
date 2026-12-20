@@ -48,7 +48,7 @@ class _Node:
     needed to refresh inputs and write solved values back. Composite (nested
     ``RandClass``) fields get a child ``_Node`` so apply/writeback recurse."""
     __slots__ = ("obj", "tm", "composite", "field_models", "children",
-                 "skip_copyin", "rm_dirty")
+                 "skip_copyin", "rm_dirty", "has_pre")
 
     def __init__(self, obj, tm, composite, field_models, children,
                  skip_copyin=frozenset()):
@@ -66,6 +66,9 @@ class _Node:
         # override present, so `rand_mode` is restored to True rather than left
         # at a previous instance's False.
         self.rm_dirty = False
+        # True if this level or any composite below it has a pre_randomize
+        # hook (set by build_solve_node). See prepare_solve.
+        self.has_pre = False
 
 
 def get_solve_model(obj, type_model):
@@ -86,6 +89,60 @@ def get_solve_model(obj, type_model):
     return node.composite, node.field_models
 
 
+def prepare_solve(obj, type_model):
+    """Run the ``pre_randomize`` hooks, then return the solve model rebound to
+    ``obj`` (as :func:`get_solve_model`).
+
+    The hooks run before the model is loaded, as in SV, so whatever they change
+    (field values, ``set_rand_mode``, ``set_constraint_mode``) applies to this
+    randomize call rather than the next one (#136). Hooks fire on the root and
+    on every rand-enabled composite below it, parent first, in field order --
+    the objects the model walk fired them on before."""
+    cls = type(obj)
+    node = cls.__dict__.get(_SOLVE_MODEL_ATTR)
+    if node is None:
+        node = build_solve_node(obj, type_model)   # applies obj's inputs
+        setattr(cls, _SOLVE_MODEL_ATTR, node)
+        if node.has_pre:
+            _call_pre_randomize(node, obj)
+            _apply_node(node, obj)
+        return node.composite, node.field_models
+    if node.has_pre:
+        _call_pre_randomize(node, obj)
+    _t = PT.now()
+    _apply_node(node, obj)
+    PT.add("apply_node", _t)
+    return node.composite, node.field_models
+
+
+def _call_pre_randomize(node, obj):
+    """Call ``obj.pre_randomize`` and recurse into the rand-enabled composites
+    below it, following the same node/instance pairing as :func:`_apply_node`.
+    The rand_mode check reads ``obj``'s settings after its own hook ran."""
+    hook = getattr(obj, "pre_randomize", None)
+    if callable(hook):
+        hook()
+    rand_mode = getattr(obj, "_vsc_rand_mode", None)
+    for fd in node.tm.fields:
+        if (fd.is_opaque or not fd.is_rand
+                or (rand_mode is not None and rand_mode.get(fd.name) is False)):
+            continue
+        if fd.is_composite:
+            child = node.children[fd.name]
+            if child.has_pre:
+                _call_pre_randomize(child, getattr(obj, fd.name))
+        elif fd.is_array and fd.elem_comp_cls is not None:
+            elems = node.children[fd.name]
+            if not elems or not elems[0].has_pre:
+                continue
+            if fd.is_rand_sz:
+                for en in elems:
+                    _call_pre_randomize(en, en.obj)
+            else:
+                for en, eo in zip(elems, getattr(obj, fd.name)):
+                    _call_pre_randomize(en, eo)
+
+
 class _RandIf:
     """Bridges one composite's pre/post-randomize callbacks to its instance.
 
@@ -98,9 +155,9 @@ class _RandIf:
         self._node = node
 
     def do_pre_randomize(self):
-        hook = getattr(self._node.obj, "pre_randomize", None)
-        if callable(hook):
-            hook()
+        # The user hook already ran in prepare_solve, before the model was
+        # loaded, so that what it changes applies to this call.
+        pass
 
     def do_post_randomize(self):
         _t = PT.now()
@@ -199,6 +256,9 @@ def build_solve_node(obj, type_model, parent_rand=True):
 
     node = _Node(obj, type_model, composite, field_models, children,
                  _skippable_copyin(type_model, parent_rand))
+    node.has_pre = callable(getattr(obj, "pre_randomize", None)) or any(
+        (c.has_pre if isinstance(c, _Node) else any(e.has_pre for e in c))
+        for c in children.values())
     # Bridge this level's pre/post_randomize hooks (and writeback) to the instance.
     composite.rand_if = _RandIf(node)
 

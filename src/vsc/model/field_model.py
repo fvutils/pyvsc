@@ -25,6 +25,18 @@ from vsc.model.source_info import SourceInfo
 from vsc.model.value import Value
 
 
+# Counts rand_mode changes made through the front-end setters. The randomizer
+# compares it across the pre_randomize callbacks, so a rand_mode change made in
+# pre_randomize applies to the same randomize() call (#136).
+_rand_mode_epoch = 0
+
+def note_rand_mode_change():
+    global _rand_mode_epoch
+    _rand_mode_epoch += 1
+
+def rand_mode_epoch():
+    return _rand_mode_epoch
+
 
 class FieldModel(object):
     

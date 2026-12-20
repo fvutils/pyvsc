@@ -136,6 +136,8 @@ Randomizing
 
 ``pre_randomize(self)`` / ``post_randomize(self)``
    Define these methods to run code before and after each solve.
+   ``pre_randomize`` runs before the object's values are read, so what it
+   sets (field values, ``set_rand_mode``) applies to the same call.
    ``post_randomize`` sees the solved values, and changes it makes stay.
 
 Inheritance

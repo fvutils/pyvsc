@@ -270,28 +270,16 @@ class TestSkipCopyin(DcTestCase):
             o.randomize()
         self.assertEqual(3, o.a)
 
-    def test_c4_pre_randomize_mutation_is_invisible_to_the_solver(self):
-        """DOCUMENTS CURRENT BEHAVIOUR, pre-dating S1.3.
-
-        vdc calls get_solve_model() (hence _apply_node) before do_randomize runs
-        pre_randomize, so a hook that mutates a field is not seen by this
-        solve -- it takes effect on the *next* one. This test exists so the wart
-        cannot be blamed on, or silently changed by, the copy-in skip. If it
-        ever starts failing because the ordering was fixed, that is a
-        deliberate improvement: update this test with the fix.
-        """
+    def test_c4_pre_randomize_mutation_reaches_the_solver(self):
+        """pre_randomize runs before the instance is loaded into the solve
+        model (#136), so a field it sets is seen by the same solve. This used
+        to document the opposite (the change landed one call late)."""
         o = PreHook()
-        o.lo = 0
-        o.randomize()
-        self.assertEqual(150, o.lo)          # the hook did run...
-        # ...but this solve used lo=0, so a value <= 150 is reachable.
-        low_seen = o.a <= 150
-        for _ in range(40):
+        for _ in range(20):
             o.lo = 0
             o.randomize()
-            low_seen = low_seen or o.a <= 150
-        self.assertTrue(low_seen,
-                        "pre_randomize mutation unexpectedly reached the solver")
+            self.assertEqual(150, o.lo)
+            self.assertGreater(o.a, 150)
 
     def test_c5_plan_cache_does_not_depend_on_stale_rand_values(self):
         """A rand field's model value must not participate in plan freshness --

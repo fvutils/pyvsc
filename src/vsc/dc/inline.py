@@ -314,7 +314,7 @@ class RandomizeWith:
         self._tm = self._obj._get_type_model()
         # Reuse the cached base composite (type constraints + fields); the inline
         # block is passed separately per call and not cached on the type.
-        self._composite, self._field_models = solve_view.get_solve_model(
+        self._composite, self._field_models = solve_view.prepare_solve(
             self._obj, self._tm)
         self._parsed = None
         if _INLINE_PARSE:
