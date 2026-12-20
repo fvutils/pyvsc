@@ -48,6 +48,16 @@ class Options():
         if field == "locked" and hasattr(self, "locked") and self.locked:
             raise Exception("Failed to set option \"%s\" since covergroup is locked" % (field))
         object.__setattr__(self, field, val)
+        # Once the covergroup model is built, keep its covergroup-level
+        # weight/goal/comment in sync, so these may still be set
+        # post-construction (before sampling)
+        m = self.__dict__.get("_model")
+        if m is not None and val is not None and field in ("weight", "goal", "comment"):
+            setattr(m, field, val)
+
+    def _bind(self, model):
+        """Connect to the covergroup's CoverageOptionsModel"""
+        object.__setattr__(self, "_model", model)
         
     def lock(self):
         self.locked = True
@@ -55,17 +65,14 @@ class Options():
     def create_model(self, parent=None):
         ret = CoverageOptionsModel()
         
+        # weight, goal and comment don't cascade: at the covergroup level
+        # they apply to the covergroup itself (IEEE 1800 19.7.1)
         if self.weight is not None:
             ret.weight = self.weight
-        elif parent is not None:
-            ret.weight = parent.weight
             
         if self.goal is not None:
             ret.goal = self.goal
-        elif parent is not None:
-            ret.goal = parent.goal
 
-        # Comment doesn't cascade        
         if self.comment is not None:
             ret.comment = self.comment
             

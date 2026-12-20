@@ -220,6 +220,7 @@ def _build_cross_model(obj, cdesc):
     ignore = _compile_cross_selects(obj, cdesc, cdesc.ignore_bins, pos)
     illegal = _compile_cross_selects(obj, cdesc, cdesc.illegal_bins, pos)
     model = CoverpointCrossModel(cdesc.name, options, None, ignore, illegal)
+    model.type_options = _make_type_options(cdesc)
     for cp_model in components:
         model.add_coverpoint(cp_model)
     return model
@@ -287,6 +288,21 @@ def _make_options(desc):
     return options
 
 
+_TYPE_OPTION_NAMES = ("weight", "goal", "comment")
+
+
+def _make_type_options(desc):
+    type_options = CoverageOptionsModel()
+    if desc.type_options:
+        for k, v in desc.type_options.items():
+            if k not in _TYPE_OPTION_NAMES:
+                raise AttributeError(
+                    "%r: type option %r is invalid (supported: %s)"
+                    % (desc.name, k, ", ".join(_TYPE_OPTION_NAMES)))
+            setattr(type_options, k, v)
+    return type_options
+
+
 def _value_getter(obj, desc):
     """A callable returning the coverpoint's current integer value: the staged push
     value, or the evaluated pull ``ref`` (enum members map through EnumInfo)."""
@@ -316,6 +332,7 @@ def _build_coverpoint_model(obj, desc):
         iff_e = ExprRefModel(lambda: 1 if iff_fn(obj) else 0, 1, False)
 
     model = CoverpointModel(target, desc.name, options, iff_e)
+    model.type_options = _make_type_options(desc)
 
     # ignore_bins + illegal_bins contribute their values to an exclusion set that
     # trims the normal/auto bins (SV §19.5.5/§19.5.6); they are also added as

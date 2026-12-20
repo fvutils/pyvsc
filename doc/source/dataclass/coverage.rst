@@ -82,6 +82,30 @@ coverage; illegal ones are left out and their hits are counted separately.
 ``binsof`` must name a component of the same cross. Selecting a named bin
 (``binsof(s.a.lo)``) is not supported yet; narrow with ``.intersect(...)``.
 
+Options and weights
+===================
+
+``vdc.coverpoint`` and ``vdc.cross`` take ``options`` (SV ``option``:
+``weight``, ``goal``, ``at_least``, ``auto_bin_max``) and ``type_options`` (SV
+``type_option``: ``weight``, ``goal``, ``comment``) dicts. As in IEEE 1800
+§19.7, ``get_inst_coverage()`` weights coverpoints and crosses by their
+``options`` weight, and ``get_coverage()`` weights them by their
+``type_options`` weight. An item with weight 0 does not count, and a
+covergroup whose items all have weight 0 has 0% coverage. A bin counts as
+covered once it has ``at_least`` hits.
+
+.. code-block:: python3
+
+    @vdc.dataclass
+    class cg_t(vdc.Covergroup):
+        a: vdc.Coverpoint[vdc.u8] = vdc.coverpoint(
+            bins=dict(lo=vdc.bin(1)),
+            options=dict(weight=9), type_options=dict(weight=9))
+        b: vdc.Coverpoint[vdc.u8] = vdc.coverpoint(
+            bins=dict(hi=vdc.bin(2)), options=dict(at_least=2))
+
+Covergroup-level options are not supported on the dataclass front-end yet.
+
 Inheritance
 ===========
 

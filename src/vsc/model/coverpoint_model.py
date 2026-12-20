@@ -76,6 +76,10 @@ class CoverpointModel(CoverItemBase):
         else:
             self.options = options
 
+        # type_option (IEEE 1800 19.7.1): type_options.weight weights this
+        # coverpoint in the type (cumulative) coverage of the covergroup
+        self.type_options = CoverageOptionsModel()
+
     def set_target_value_cache(self, val, iff=True):
         self.target_val_cache = val
         self.target_val_cache_valid = True
@@ -210,10 +214,12 @@ class CoverpointModel(CoverItemBase):
         self.coverage_calc_valid = False
         if bin_type == CoverpointBinType.Bins:
             self._sampled_bins.append(bin_idx)
-            if bin_idx in self.unhit_s:
+            self.hit_l[bin_idx] += 1
+            # A bin is covered once it has at least option.at_least hits
+            if (bin_idx in self.unhit_s
+                    and self.hit_l[bin_idx] >= self.options.at_least):
                 self.parent.coverage_ev(self, bin_idx)
                 self.unhit_s.remove(bin_idx)
-            self.hit_l[bin_idx] += 1
             self.coverage_calc_valid = False
         elif bin_type == CoverpointBinType.Ignore:
             self.hit_ignore_l[bin_idx] += 1
@@ -304,6 +310,7 @@ class CoverpointModel(CoverItemBase):
     
     def clone(self)->'CoverpointModel':
         ret = CoverpointModel(self.target, self.name, self.options.clone())
+        ret.type_options = self.type_options.clone()
         ret.srcinfo_decl = None if self.srcinfo_decl is None else self.srcinfo_decl.clone()
         
         for bn in self.bin_model_l:

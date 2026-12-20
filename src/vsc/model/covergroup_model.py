@@ -52,6 +52,10 @@ class CovergroupModel(FieldCompositeModel):
             self.options = CoverageOptionsModel()
         else:
             self.options = options
+
+        # type_option (IEEE 1800 19.7.1): type_options.weight is the weight
+        # of this covergroup type in the overall (type) coverage total
+        self.type_options = CoverageOptionsModel()
         
         
     def finalize(self):
@@ -101,31 +105,43 @@ class CovergroupModel(FieldCompositeModel):
         return cp
         
     def get_coverage(self):
+        """Type (cumulative) coverage: coverpoints and crosses are weighted by
+        their type_options.weight (IEEE 1800 19.7.1)"""
         if self.type_cg is not None:
             return self.type_cg.get_coverage()
         else:
-            return self.get_inst_coverage()
+            return self._weighted_coverage(lambda ci: ci.type_options.weight)
         
     def coverage_ev(self, cp, bin_idx):
         self.coverage_calc_valid = False
     
     def get_inst_coverage(self):
-        print("get_inst_coverage: %s" % self.coverage_calc_valid)
-        if not self.coverage_calc_valid:
-            self.coverage = 0.0
-            for cp in self.coverpoint_l:
-                self.coverage += cp.get_coverage()
-            for cp in self.cross_l:
-                self.coverage += cp.get_coverage()
-            
-            if (len(self.coverpoint_l)+len(self.cross_l)) == 0:
-                self.coverage = 100.0 # vacuously covered
-            else:
-                self.coverage /= (len(self.coverpoint_l) + len(self.cross_l))
-                self.coverage = round(self.coverage, 4)
-            self.coverage_calc_valid = True
-            
+        """Instance coverage: coverpoints and crosses are weighted by
+        their options.weight (IEEE 1800 19.7.1). Not cached: weights may
+        change after construction, and each item caches its own coverage."""
+        self.coverage = self._weighted_coverage(lambda ci: ci.options.weight)
         return self.coverage        
+
+    def _weighted_coverage(self, weight_f):
+        """Weighted mean of coverpoint/cross coverage (IEEE 1800 19.11).
+        An item with weight 0 does not contribute. A covergroup with no
+        items is vacuously covered (100%); one whose items all have
+        weight 0 has 0% coverage (matching the PyUCIS report)."""
+        item_l = self.coverpoint_l + self.cross_l
+        if len(item_l) == 0:
+            return 100.0 # vacuously covered
+
+        coverage = 0.0
+        total_weight = 0
+        for ci in item_l:
+            w = weight_f(ci)
+            if w > 0:
+                coverage += ci.get_coverage() * w
+                total_weight += w
+
+        if total_weight == 0:
+            return 0.0
+        return round(coverage / total_weight, 4)
 
     def accept(self, v):
         v.visit_covergroup(self)
@@ -157,7 +173,8 @@ class CovergroupModel(FieldCompositeModel):
         return eq
     
     def clone(self)->'CovergroupModel':
-        ret = CovergroupModel(self.typename)
+        ret = CovergroupModel(self.typename, self.options.clone())
+        ret.type_options = self.type_options.clone()
         
         ret.srcinfo_decl = None if self.srcinfo_decl is None else self.srcinfo_decl.clone()
         ret.srcinfo_inst = None if self.srcinfo_inst is None else self.srcinfo_inst.clone()

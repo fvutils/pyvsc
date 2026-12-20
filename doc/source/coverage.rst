@@ -44,7 +44,14 @@ PyVSC covergroups contain an `options` attribute and a `type_options` attribute
 with which to configure covergroup options. Options may only be changed within
 the `__init__` method. 
 
-.. note:: `options` and `type_options` attributes are provided, but the values are currently ignored
+.. note:: Following IEEE 1800, `get_inst_coverage` weights coverpoints and
+   crosses by their `options` weight, and `get_coverage` (type coverage)
+   weights them by their `type_options` weight. In the coverage report, a
+   covergroup's `type_options.weight` weights the covergroup type in the
+   total. A covergroup whose coverpoints and crosses all have weight 0 has
+   0% coverage. `at_least` is honored. `per_instance`, `get_inst_coverage`,
+   `merge_instances` and `goal` are accepted but currently ignored: instances
+   are always merged into the type coverage.
 
 .. table:: Instance-Specific Coverage Options
 
@@ -451,9 +458,10 @@ methods.
 
 Coverpoint Options
 ------------------
-Both type options and instance options can specified on both coverpoints
-and coverpoint crosses. Only the following options are currently 
-respected:
+Both type options (`type_options`) and instance options (`options`) can be
+specified on both coverpoints and coverpoint crosses. The `options` weight
+applies to `get_inst_coverage` and the `type_options` weight to
+`get_coverage`. Only the following options are currently respected:
 
 +---------------------+-------------+--------------------------------------------------------------+
 | Option name         | Default     | Description                                                  |

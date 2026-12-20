@@ -73,7 +73,8 @@ def _to_int(value, enum_cls):
 class _CPDescriptor:
     """Type-level coverpoint definition (frozen on the CovergroupTypeModel)."""
 
-    def __init__(self, ref, bins, iff, ignore_bins, illegal_bins, cp_t, options):
+    def __init__(self, ref, bins, iff, ignore_bins, illegal_bins, cp_t, options,
+                 type_options=None):
         self.ref = ref                 # callable(self)->value, or None for push
         self.bins = bins               # dict {name: bin/bin_array spec}, or None=auto
         self.iff = iff                 # callable(self)->bool guard, or None
@@ -81,6 +82,7 @@ class _CPDescriptor:
         self.illegal_bins = illegal_bins
         self.cp_t = cp_t               # explicit type override (enum class / width type)
         self.options = options         # dict of CoverageOptions overrides, or None
+        self.type_options = type_options  # dict of type-option overrides, or None
         self.order = next(_order)
         self.name = None
         # Resolved at decoration time from the Coverpoint[T] annotation / cp_t:
@@ -104,11 +106,13 @@ class _CPDescriptor:
 class _CrossDescriptor:
     """Type-level cross definition: a list of target coverpoints (by lambda)."""
 
-    def __init__(self, targets, ignore_bins, illegal_bins, options):
+    def __init__(self, targets, ignore_bins, illegal_bins, options,
+                 type_options=None):
         self.targets = list(targets)   # callables(self)->Coverpoint runtime obj
         self.ignore_bins = ignore_bins
         self.illegal_bins = illegal_bins
         self.options = options
+        self.type_options = type_options
         self.order = next(_order)
         self.name = None
 
@@ -180,16 +184,23 @@ def binsof(cp):
 
 
 def coverpoint(ref=None, *, bins=None, iff=None, ignore_bins=None,
-               illegal_bins=None, cp_t=None, options=None):
+               illegal_bins=None, cp_t=None, options=None, type_options=None):
     """Declare a coverpoint. ``ref=lambda s: <expr>`` makes it *pull* (value read
     from state at sample time); no ``ref`` makes it *push* (stage via ``.set()`` or
     the synthesized ``sample()`` formal). ``bins`` is a dict of ``vdc.bin``/
     ``vdc.bin_array`` specs; omit for automatic bins from the ``Coverpoint[T]``
-    width/enum."""
-    return _CPDescriptor(ref, bins, iff, ignore_bins, illegal_bins, cp_t, options)
+    width/enum. ``options`` (instance: weight, goal, at_least, auto_bin_max, ...)
+    and ``type_options`` (type: weight, goal, comment) are dicts, as in SV
+    ``option``/``type_option``: ``options['weight']`` weights the coverpoint in
+    ``get_inst_coverage()``, ``type_options['weight']`` in ``get_coverage()``."""
+    return _CPDescriptor(ref, bins, iff, ignore_bins, illegal_bins, cp_t, options,
+                         type_options)
 
 
-def cross(*targets, ignore_bins=None, illegal_bins=None, options=None):
+def cross(*targets, ignore_bins=None, illegal_bins=None, options=None,
+          type_options=None):
     """Declare a cross of two or more coverpoints, referenced by lambda
-    (``vdc.cross(lambda s: s.op, lambda s: s.mode)``)."""
-    return _CrossDescriptor(targets, ignore_bins, illegal_bins, options)
+    (``vdc.cross(lambda s: s.op, lambda s: s.mode)``). ``options`` and
+    ``type_options`` are as for :func:`coverpoint`."""
+    return _CrossDescriptor(targets, ignore_bins, illegal_bins, options,
+                            type_options)

@@ -42,7 +42,29 @@ class TypeOptions():
         if field == "locked" and hasattr(self, "locked") and self.locked:
             raise Exception("Failed to set option \"%s\" since covergroup is locked" % (field))
         object.__setattr__(self, field, val)
+        # Once the covergroup model is built, keep the type models in sync
+        for m in self.__dict__.get("_model_l", ()):
+            if field in ("weight", "goal", "comment"):
+                setattr(m, field, val)
         
     def _lock(self):
         self.locked = True
+
+    def create_model(self):
+        """Returns a CoverageOptionsModel holding the type options"""
+        from vsc.model.coverage_options_model import CoverageOptionsModel
+        ret = CoverageOptionsModel()
+        ret.weight = self.weight
+        ret.goal = self.goal
+        ret.comment = self.comment
+        return ret
+
+    def _bind(self, model_l):
+        """Connect to the CoverageOptionsModels holding these type options
+        and push the current values to them"""
+        object.__setattr__(self, "_model_l", list(model_l))
+        for m in model_l:
+            m.weight = self.weight
+            m.goal = self.goal
+            m.comment = self.comment
         

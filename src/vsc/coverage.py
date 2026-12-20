@@ -186,6 +186,8 @@ def covergroup(T):
             self.get_model()
 
             cg_i.model.options = self.options.create_model(None)
+            cg_i.model.type_options = self.type_options.create_model()
+            self.options._bind(cg_i.model.options)
             
             # Configure the covergroup name
             # - name specified via 'set_name' takes precedence
@@ -214,6 +216,12 @@ def covergroup(T):
             # If the instance covergroup happens to be parameterized,
             # then the type covergroup must have the same parameterization
             CoverageRegistry.inst().register_cg(self.get_model())
+
+            # type_options apply to the covergroup type
+            type_opt_l = [cg_i.model.type_options]
+            if cg_i.model.type_cg is not None:
+                type_opt_l.append(cg_i.model.type_cg.type_options)
+            self.type_options._bind(type_opt_l)
             
                 
             # We're done, so lock the covergroup
@@ -794,6 +802,7 @@ class coverpoint(object):
                 name if self.name is None else self.name,
                 options,
                 iff_e)
+            self.model.type_options = self.type_options.create_model()
             self.model.srcinfo_decl = self.srcinfo_decl
 
             with expr_mode():
@@ -926,7 +935,8 @@ class cross(object):
                  options=None,
                  name=None,
                  iff=None,
-                 ignore_bins=None):
+                 ignore_bins=None,
+                 type_options=None):
         # Recursively flatten nested crosses by extracting their coverpoints
         def flatten_targets(targets):
             """Recursively flatten a list of coverpoints and crosses.
@@ -954,9 +964,13 @@ class cross(object):
         self.target_l = flatten_targets(target_l)
         self.bins = bins
         self.options = Options()
+        self.type_options = TypeOptions()
         
         if options is not None:
             self.options.set(options)
+
+        if type_options is not None:
+            self.type_options.set(type_options)
         
         self.iff_f = None
         self.iff = None
@@ -997,6 +1011,7 @@ class cross(object):
                 options,
                 iff,
                 self.ignore_bins)
+            ret.type_options = self.type_options.create_model()
         
             ret.srcinfo_decl = self.srcinfo_decl
         

@@ -24,6 +24,7 @@ import random
 from itertools import product
 from typing import Set, Tuple, List
 
+from vsc.model.coverage_options_model import CoverageOptionsModel
 from vsc.model.coveritem_base import CoverItemBase
 from vsc.model.coverpoint_model import CoverpointModel
 from vsc.model.expr_model import ExprModel
@@ -67,7 +68,10 @@ class CoverpointCrossModel(CoverItemBase):
         self.srcinfo_decl = None
         self.coverage = 0.0
         self.coverage_calc_valid = False
-        self.options = options
+        self.options = options if options is not None else CoverageOptionsModel()
+        # type_option (IEEE 1800 19.7.1): type_options.weight weights this
+        # cross in the type (cumulative) coverage of the covergroup
+        self.type_options = CoverageOptionsModel()
 
     def set_target_value_cache(self, iff):
         self.iff_val_cache = iff
@@ -285,8 +289,9 @@ class CoverpointCrossModel(CoverItemBase):
             if self.get_bin_illegal(bin_idx):
                 # Illegal cross bin hit: tracked, excluded from coverage.
                 self.illegal_hits[bin_idx] = self.illegal_hits.get(bin_idx, 0) + 1
-            if bin_idx in self.unhit_s:
-                # New bin hit
+            if (bin_idx in self.unhit_s
+                    and self.hit_l[bin_idx] >= self.options.at_least):
+                # New bin covered (at least option.at_least hits)
                 self.parent.coverage_ev(self, bin_idx)
                 self.unhit_s.remove(bin_idx)
                 self.coverage_calc_valid = False
@@ -315,6 +320,7 @@ class CoverpointCrossModel(CoverItemBase):
             self.name, self.options.clone(),
             ignore_bins=self.ignore_bins,
             illegal_bins=self.illegal_bins)
+        ret.type_options = self.type_options.clone()
         ret.srcinfo_decl = None if self.srcinfo_decl is None else self.srcinfo_decl.clone()
         
         for cp in self.coverpoint_model_l:

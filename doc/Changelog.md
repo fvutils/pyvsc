@@ -5,6 +5,21 @@
   Previously, when a sampled value fell in more than one bin of a coverpoint
   (overlapping wildcard bins or overlapping `bin_array` ranges), the cross
   counted only the first. Fix from FranklinNexus.
+- (#253) - Coverage options are now honored, following IEEE 1800.
+  `get_inst_coverage()` weights coverpoints and crosses by `options` weight,
+  and `get_coverage()` (type coverage) weights them by `type_options` weight.
+  Before, both returned an unweighted mean. The coverage report uses the same
+  weights. Its total weights each covergroup type by `type_options.weight`,
+  and each instance carries its `options.weight`. A bin now counts as covered
+  only once it has `at_least` hits; before, the live API counted any hit. A
+  covergroup whose coverpoints and crosses all have weight 0 has 0% coverage.
+  A covergroup-level `options.weight` or `goal` is no longer copied to its
+  coverpoints. Covergroup `options` and `type_options` set after construction
+  (before sampling) now take effect. Classic `vsc.cross` and the dataclass
+  `vdc.coverpoint`/`vdc.cross` take a new `type_options` dict. Behavior
+  change: setting a coverpoint's `options` weight no longer changes type
+  coverage or the report's type-level coverage; use `type_options` for that.
+  The `get_inst_coverage` debug print is gone.
 - (#208) - Type coverage (`get_coverage()` and the coverage report) now honors
   a cross's `ignore_bins` and `illegal_bins`. They applied only to instance
   coverage, so a cross with unreachable bins ignored could never reach 100%

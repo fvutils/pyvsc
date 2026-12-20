@@ -84,7 +84,6 @@ class CoverageSaveVisitor(ModelVisitor):
         inst_location = None
 
         if cg.type_cg is None:
-            print("cg.typename=%s" % cg.typename)
             if cg.srcinfo_decl is not None:
                 fh = self.get_file_handle(cg.srcinfo_decl.filename)
                 inst_location = SourceInfo(
@@ -92,9 +91,9 @@ class CoverageSaveVisitor(ModelVisitor):
                     cg.srcinfo_decl.lineno, 
                     0)
 
-            # obtain weight from covergroup
-            # TODO: should be .options vs .type_options
-            weight = cg.options.weight
+            # The covergroup type is weighted in the overall (type)
+            # coverage by type_options.weight (IEEE 1800 19.7.1)
+            weight = cg.type_options.weight
             # TODO: obtain at_least from coverpoint and set on cp_scope
             # TODO: obtain goal from coverpoint and set on cp_scope
             # TODO: obtain comment from coverpoint and set on cp_scope
@@ -113,7 +112,7 @@ class CoverageSaveVisitor(ModelVisitor):
             self.active_scope_s.append(cg_inst.createCoverInstance(
                 self.get_cg_instname(cg),
                 inst_location,
-                1, # weight
+                cg.options.weight, # weight
                 UCIS_OTHER)) # Source type
         
         super().visit_covergroup(cg)
@@ -131,9 +130,7 @@ class CoverageSaveVisitor(ModelVisitor):
                 self.get_file_handle(cp.srcinfo_decl.filename),
                 cp.srcinfo_decl.lineno, 0)
             
-        # Obtain weight from coverpoint
-        # TODO: obtain from .options vs .type_options?
-        weight = cp.options.weight
+        weight = self._item_weight(cp)
         # TODO: obtain at_least from coverpoint and set on cp_scope
         at_least = cp.options.at_least
         # TODO: obtain goal from coverpoint and set on cp_scope
@@ -224,9 +221,7 @@ class CoverageSaveVisitor(ModelVisitor):
                 self.get_file_handle(cp.srcinfo_decl.filename),
                 cp.srcinfo_decl.lineno, 0)
             
-        # Obtain weight from coverpoint
-        # TODO: obtain from .options vs .type_options?
-        weight = cr.options.weight
+        weight = self._item_weight(cr)
         # TODO: obtain at_least from coverpoint and set on cp_scope
         at_least = cr.options.at_least
         # TODO: obtain goal from coverpoint and set on cp_scope
@@ -251,6 +246,15 @@ class CoverageSaveVisitor(ModelVisitor):
                     cr.get_bin_hits(bi),
                     bn_name)        
             
+    def _item_weight(self, item):
+        """Coverpoints/crosses of a covergroup type are weighted by
+        type_options.weight, those of an instance by options.weight
+        (IEEE 1800 19.7.1); matches CovergroupModel.get_coverage and
+        get_inst_coverage"""
+        if item.parent is not None and item.parent.type_cg is None:
+            return item.type_options.weight
+        return item.options.weight
+
     def get_cg_instname(self, cg : CovergroupModel)->str:
         iname = None
         
