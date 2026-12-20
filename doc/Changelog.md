@@ -5,6 +5,10 @@
   Previously, when a sampled value fell in more than one bin of a coverpoint
   (overlapping wildcard bins or overlapping `bin_array` ranges), the cross
   counted only the first. Fix from FranklinNexus.
+- (#208) - Type coverage (`get_coverage()` and the coverage report) now honors
+  a cross's `ignore_bins` and `illegal_bins`. They applied only to instance
+  coverage, so a cross with unreachable bins ignored could never reach 100%
+  type coverage.
 - (#32, #159) - Docs and tests for covergroup inheritance on the dataclass
   front-end: each `vdc.Covergroup` subclass is reported as its own type.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when

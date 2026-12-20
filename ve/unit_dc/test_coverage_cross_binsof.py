@@ -220,3 +220,44 @@ class TestBinsofBinKinds(DcTestCase):
         self.assertEqual(m.n_ignore, 2)
         self.assertFalse(m.get_bin_valid(0))
         self.assertFalse(m.get_bin_valid(1))
+
+
+class TestCoverageCrossBinsofTypeCoverage(DcTestCase):
+    """Type coverage (get_coverage(), the report) honours cross ignore/illegal
+    selections like instance coverage does (#208: the type's cross is a clone
+    of the first instance's, and the clone dropped both)."""
+
+    def test_type_coverage_honours_ignore_bins(self):
+        import vsc
+        cg = _grid_cg(ignore_bins=dict(
+            corner=lambda s: vdc.binsof(s.a).intersect([(0, 63)])
+            & vdc.binsof(s.b).intersect([(192, 255)])))()
+        for k in range(4):
+            for j in range(4):
+                if (k, j) != (0, 3):
+                    cg.sample(k * 64, j * 64)
+        self.assertEqual(cg.axb.get_coverage(), 100)
+        self.assertEqual(cg.get_inst_coverage(), 100)
+        self.assertEqual(cg.get_coverage(), 100)
+        cr = vsc.get_coverage_report_model().covergroups[0].crosses[0]
+        self.assertEqual(cr.coverage, 100)
+
+    def test_type_coverage_honours_illegal_bins(self):
+        import vsc
+        cg = _grid_cg(illegal_bins=dict(
+            corner=lambda s: vdc.binsof(s.a).intersect([(0, 63)])
+            & vdc.binsof(s.b).intersect([(192, 255)])))()
+        # Hit every bin except the illegal one: 15 of 15 legal bins.
+        for k in range(4):
+            for j in range(4):
+                if (k, j) != (0, 3):
+                    cg.sample(k * 64, j * 64)
+        self.assertEqual(cg.get_inst_coverage(), 100)
+        self.assertEqual(cg.get_coverage(), 100)
+        cr = vsc.get_coverage_report_model().covergroups[0].crosses[0]
+        self.assertEqual(cr.coverage, 100)
+        # An illegal hit is tracked on the type as well as the instance.
+        cg.sample(0, 192)
+        t = cg.axb._model.parent.type_cg.cross_l[0]
+        self.assertTrue(t.get_bin_illegal(3))
+        self.assertEqual(t.get_illegal_bin_hits(3), 1)

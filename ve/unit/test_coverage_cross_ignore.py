@@ -251,3 +251,73 @@ class TestClassicCrossIgnoreBins(VscTestCase):
         cg.sample(5, 0)
         cg.sample(5, 200)
         self.assertEqual(cg.cr.get_coverage(), 100)
+
+
+class TestCrossIgnoreBinsTypeCoverage(VscTestCase):
+    """Type coverage (get_coverage(), the report) must honour a cross's
+    ignore_bins exactly as instance coverage does. The type covergroup is built
+    by cloning the first instance, and the clone used to drop the selection
+    (#208)."""
+
+    def test_issue_208_unreachable_cross_bins_ignored(self):
+        import vsc
+
+        @vsc.covergroup
+        class my_cg(object):
+            def __init__(self):
+                self.with_sample(dict(a=vsc.bit_t(3), b=vsc.bit_t(3)))
+                self.a_cp = vsc.coverpoint(self.a, bins=dict(
+                    a_bins=vsc.bin_array([], [1, 3])))
+                self.b_cp = vsc.coverpoint(self.b, bins=dict(
+                    b_bins=vsc.bin_array([], 1, 2, 4)))
+                # a <= b makes (2,1), (3,1) and (3,2) unreachable.
+                self.ab_cross = vsc.cross(
+                    [self.a_cp, self.b_cp],
+                    ignore_bins=dict(unreach=lambda a, b:
+                                     (a.intersect(3) and (b.intersect(1)
+                                                          or b.intersect(2)))
+                                     or (a.intersect(2) and b.intersect(1))))
+
+        cg = my_cg()
+        for a in (1, 2, 3):
+            for b in (1, 2, 4):
+                if a <= b:
+                    cg.sample(a, b)
+
+        self.assertEqual(cg.get_inst_coverage(), 100)
+        self.assertEqual(cg.get_coverage(), 100)
+        report = vsc.get_coverage_report_model()
+        self.assertEqual(report.covergroups[0].coverage, 100)
+        self.assertEqual(report.covergroups[0].crosses[0].coverage, 100)
+
+    def _cg(self, **cross_kwargs):
+        # Classic crosses take ignore_bins only; illegal_bins is vdc-only and is
+        # covered in ve/unit_dc/test_coverage_cross_binsof.py.
+        import vsc
+
+        @vsc.covergroup
+        class cg_t(object):
+            def __init__(self):
+                self.with_sample(dict(a=vsc.uint8_t(), b=vsc.uint8_t()))
+                self.cp_a = vsc.coverpoint(self.a, bins=dict(
+                    a=vsc.bin_array([], 0, 1)))
+                self.cp_b = vsc.coverpoint(self.b, bins=dict(
+                    b=vsc.bin_array([], 0, 1)))
+                self.cr = vsc.cross([self.cp_a, self.cp_b], **cross_kwargs)
+        return cg_t
+
+    def _type_cross(self, cg):
+        return cg.cr.model.parent.type_cg.cross_l[0]
+
+    def test_type_ignore_bins_match_instance(self):
+        cg_t = self._cg(ignore_bins=dict(
+            x=lambda a, b: a.intersect(1) and b.intersect(1)))
+        c1, c2 = cg_t(), cg_t()
+        c1.sample(0, 0)
+        c1.sample(0, 1)
+        c2.sample(1, 0)
+        t = self._type_cross(c1)
+        self.assertEqual(t.n_ignore, 1)
+        self.assertFalse(t.get_bin_valid(3))
+        self.assertEqual(t.get_coverage(), 100)
+        self.assertAlmostEqual(c1.cr.get_coverage(), 200 / 3)

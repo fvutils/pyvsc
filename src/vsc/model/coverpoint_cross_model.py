@@ -308,7 +308,13 @@ class CoverpointCrossModel(CoverItemBase):
         return eq
 
     def clone(self, coverpoint_m)->'CoverpointCrossModel':
-        ret = CoverpointCrossModel(self.name, self.options.clone())
+        # The type covergroup is a clone of the first instance, so the cross bin
+        # selections must come along; without them type coverage counts ignored
+        # and illegal cross bins as coverable (#208).
+        ret = CoverpointCrossModel(
+            self.name, self.options.clone(),
+            ignore_bins=self.ignore_bins,
+            illegal_bins=self.illegal_bins)
         ret.srcinfo_decl = None if self.srcinfo_decl is None else self.srcinfo_decl.clone()
         
         for cp in self.coverpoint_model_l:
