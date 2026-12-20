@@ -1323,7 +1323,7 @@ class list_t(object):
             idx_e = pop_expr()
                  
             return expr_subscript(ExprArraySubscriptModel(
-                ExprFieldRefModel(self.get_model()),
+                self._ref_model(),
                 idx_e))
             
 #             if is_foreach_arr(self):
@@ -1391,7 +1391,22 @@ class list_t(object):
         return ret
 
     def to_expr(self):
-        return expr(ExprFieldRefModel(self.get_model()))
+        return expr(self._ref_model())
+
+    def _ref_model(self):
+        """Reference to this list. A covergroup sample argument (or a field
+        of one) is referenced through its index path from the covergroup,
+        since sample() replaces the argument's model with the one passed in.
+        """
+        fi = self._int_field_info
+        if fi.id != -1:
+            id_l = []
+            while fi.parent is not None:
+                id_l.insert(0, fi.id)
+                fi = fi.parent
+            if fi.root_e is not None:
+                return ExprIndexedFieldRefModel(fi.root_e, id_l)
+        return ExprFieldRefModel(self.get_model())
 
     
 class rand_list_t(list_t):

@@ -61,6 +61,9 @@
 - (#28) - A coverpoint with a callable target and `cp_t=vsc.enum_t(e)` now
   works when the callable returns a plain `Enum` member. Sampling raised a
   `TypeError`; only `IntEnum` members worked.
+- (#259) - Array subscripts in a coverpoint over a `with_sample()` list
+  (`self.arr[0]`, `self.arr[self.idx]`) now work and read the list passed to
+  `sample()`. Sampling raised "'ValueScalar' object is not callable".
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 
