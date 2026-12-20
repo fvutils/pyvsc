@@ -287,7 +287,7 @@ jobs:
       env:
         VSC_DVSOLVE_VALIDATE: '1'
       run: |
-        python -m pip show dv-solve | head -2
+        python -m pip show dv-solve | sed -n 1,2p
         test "$(python -c 'import vsc; print(vsc.get_solver_backend())')" = dv-solve
         tests=`ls ve/unit/*.py | grep -v vsc_test_case | grep -v test_covergroup_programmatic | grep -v test_rand_mode`
         python -m pytest -v $tests
@@ -313,7 +313,7 @@ jobs:
       env:
         VSC_DVSOLVE_VALIDATE: '1'
       run: |
-        ./python/bin/python3 -m pip show dv-solve | head -2
+        ./python/bin/python3 -m pip show dv-solve | sed -n 1,2p
         test "$(./python/bin/python3 -c 'import vsc; print(vsc.get_solver_backend())')" = dv-solve
         tests=`ls ve/unit/*.py | grep -v vsc_test_case | grep -v test_covergroup_programmatic | grep -v test_rand_mode`
         ./python/bin/python3 -m pytest -v $tests

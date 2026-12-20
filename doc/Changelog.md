@@ -1,4 +1,9 @@
 
+## Unreleased
+
+- CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
+  `pip show dv-solve | head -2` breaks pip's output pipe.
+
 ## 1.1.0
 
 No change to pyvsc's code or behavior since 1.0.0. This release adds CI
