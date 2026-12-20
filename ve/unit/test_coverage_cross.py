@@ -38,6 +38,44 @@ class TestCoverageCross(VscTestCase):
             "<bit0,low>": 2, "<bit0,three>": 2,
             "<bit1,low>": 1, "<bit1,three>": 1,
         })
+
+    def test_cross_samples_overlapping_bin_array(self):
+        @vsc.covergroup
+        class Cg:
+            def __init__(self):
+                self.with_sample(dict(a=vsc.uint8_t(), b=vsc.uint8_t()))
+                self.cp_a = vsc.coverpoint(self.a, bins={
+                    "r": vsc.bin_array([2], [0, 7], [4, 11]),
+                })
+                self.cp_b = vsc.coverpoint(self.b, bins={"y": vsc.bin([0, 7])})
+                self.ab = vsc.cross([self.cp_a, self.cp_b])
+
+        cg1 = Cg()
+        cg2 = Cg()
+        cg1.sample(5, 1)  # 5 falls in both array ranges.
+        cg2.sample(5, 1)
+        for cross in (cg1.ab.model, cg1.get_model().type_cg.cross_l[0]):
+            hits = {cross.get_bin_name(i): cross.get_bin_hits(i)
+                    for i in range(cross.get_n_bins())}
+            expected = 1 if cross is cg1.ab.model else 2
+            self.assertEqual(hits, {"<r[0],y>": expected, "<r[1],y>": expected})
+
+    def test_cross_coverpoint_iff_blocks_hit(self):
+        @vsc.covergroup
+        class Cg:
+            def __init__(self):
+                self.with_sample(dict(
+                    a=vsc.uint8_t(), b=vsc.uint8_t(), en=vsc.bit_t()))
+                self.cp_a = vsc.coverpoint(self.a, iff=self.en,
+                                           bins={"x": vsc.bin([0, 7])})
+                self.cp_b = vsc.coverpoint(self.b, bins={"y": vsc.bin([0, 7])})
+                self.ab = vsc.cross([self.cp_a, self.cp_b])
+
+        cg = Cg()
+        cg.sample(1, 1, 0)  # cp_a gated off: no cross hit.
+        self.assertEqual(cg.ab.model.get_bin_hits(0), 0)
+        cg.sample(1, 1, 1)
+        self.assertEqual(cg.ab.model.get_bin_hits(0), 1)
     
     def test_bin_names_int_enum(self):
         

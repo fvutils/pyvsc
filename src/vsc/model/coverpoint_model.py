@@ -205,7 +205,8 @@ class CoverpointModel(CoverItemBase):
             return -1
         
     def coverage_ev(self, bin_idx, bin_type):
-        """Called by a bin to signal that an uncovered bin has been covered"""
+        """Called by a bin on every hit. Regular-bin hits are also recorded
+        for the current sample so crosses can see all matching bins."""
         self.coverage_calc_valid = False
         if bin_type == CoverpointBinType.Bins:
             self._sampled_bins.append(bin_idx)
