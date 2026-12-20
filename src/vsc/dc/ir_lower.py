@@ -210,8 +210,8 @@ def _stmt(node, ctx):
     if isinstance(node, ir.IRUnique):
         return ConstraintUniqueModel([_expr(t, ctx) for t in node.terms])
     if isinstance(node, ir.IRSolveOrder):
-        before = [ctx.model(f.name) for f in node.before]
-        after = [ctx.model(f.name) for f in node.after]
+        before = [_solve_order_model(f, ctx) for f in node.before]
+        after = [_solve_order_model(f, ctx) for f in node.after]
         return ConstraintSolveOrderModel(before, after)
     if isinstance(node, ir.IRForeach):
         return _foreach(node, ctx)
@@ -453,6 +453,17 @@ def _try_symbolic_composite_select(idx_node, field_name, ctx):
     synth.field_l = list(column)
     synth._set_size(len(column))
     return ExprArraySubscriptModel(ExprFieldRefModel(synth), _expr(idx_node.index, ctx))
+
+
+def _solve_order_model(f, ctx):
+    """The field a solve_order argument names. A dotted path on a class field
+    resolves in full: `len(self.l)` is `l.size` and `self.s.x` is `x`, not
+    the list or composite at its head (#203). Anything else (a foreach loop
+    variable) keeps the head lookup."""
+    head = ctx.model(f.name)
+    if head is not None and len(f.path) > 1:
+        return _resolve_model(f, ctx)
+    return head
 
 
 def _resolve_model(node, ctx):

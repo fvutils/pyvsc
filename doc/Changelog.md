@@ -26,6 +26,13 @@
   type coverage.
 - (#32, #159) - Docs and tests for covergroup inheritance on the dataclass
   front-end: each `vdc.Covergroup` subclass is reported as its own type.
+- (#203) - On Boolector, `unique` over a random-size list now applies only to
+  the elements below the size when the size is solved with them. It applied
+  to every pre-allocated element up to the maximum size, so a constraint like
+  `foreach: it < l.size` with `unique(l)` always gave the maximum size. On the
+  dataclass front-end, `vdc.solve_order(len(self.l), self.l)` now orders the
+  size before the elements; it was read as the whole list on both sides and
+  raised a circular-dependency error.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 
