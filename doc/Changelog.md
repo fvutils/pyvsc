@@ -5,6 +5,8 @@
   Previously, when a sampled value fell in more than one bin of a coverpoint
   (overlapping wildcard bins or overlapping `bin_array` ranges), the cross
   counted only the first. Fix from FranklinNexus.
+- (#32, #159) - Docs and tests for covergroup inheritance on the dataclass
+  front-end: each `vdc.Covergroup` subclass is reported as its own type.
 - CI: the Windows and Linux aarch64 jobs no longer fail spuriously when
   `pip show dv-solve | head -2` breaks pip's output pipe.
 

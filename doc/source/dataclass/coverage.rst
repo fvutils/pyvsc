@@ -82,6 +82,39 @@ coverage; illegal ones are left out and their hits are counted separately.
 ``binsof`` must name a component of the same cross. Selecting a named bin
 (``binsof(s.a.lo)``) is not supported yet; narrow with ``.intersect(...)``.
 
+Inheritance
+===========
+
+A covergroup can be subclassed. Each subclass is its own covergroup type,
+reported under its own name, with the coverpoints it inherits followed by any
+it declares; ``sample()`` takes them in that order. Subclass a base to extend
+shared coverage, or subclass it with ``pass`` to collect identical coverage
+for several entities under separate types. The classic ``@vsc.covergroup``
+decorator does not support inheritance.
+
+.. code-block:: python
+
+    @vdc.dataclass
+    class BusCov(vdc.Covergroup):
+        addr: vdc.Coverpoint[vdc.u8] = vdc.coverpoint(
+            bins=dict(low=vdc.bin([0, 127]), high=vdc.bin([128, 255])))
+
+    @vdc.dataclass
+    class ReadCov(BusCov):          # TYPE ReadCov: addr, burst
+        burst: vdc.Coverpoint[vdc.u4] = vdc.coverpoint(
+            bins=dict(single=vdc.bin(1), multi=vdc.bin([2, 15])))
+
+    @vdc.dataclass
+    class Adder0Cov(BusCov):        # TYPE Adder0Cov: addr
+        pass
+
+    @vdc.dataclass
+    class Adder1Cov(BusCov):        # TYPE Adder1Cov: addr
+        pass
+
+    ReadCov().sample(10, 1)         # addr, then burst
+    Adder0Cov().sample(200)
+
 The randomize-and-sample loop
 =============================
 
