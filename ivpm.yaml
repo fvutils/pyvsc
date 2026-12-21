@@ -1,5 +1,6 @@
 package:
   name: pyvsc
+  default-dep-set: default-dev
    
   dep-sets:
   - name: default
