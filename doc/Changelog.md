@@ -1,5 +1,24 @@
 
-## Unreleased
+## 1.2.0
+
+Fixes for coverage, rangelists, random-size lists and `rand_mode`, on both the
+classic and the dataclass front-ends. Some of them change results that existing
+code may depend on:
+
+- Coverage: a coverpoint or cross weight set in `options` affects instance
+  coverage only; type coverage uses `type_options`. A bin is covered once it
+  has `at_least` hits. (#253) Crosses count more bins when coverpoint bins
+  overlap (#284).
+- `x.inside(<empty rangelist>)` fails the solve; it used to be ignored. (#128)
+- Assigning to a rangelist attribute updates that rangelist in place, so
+  objects that share it all see the change. (#128)
+- On Boolector, a given seed can produce different values for a random-size
+  list with a `unique` constraint. (#203)
+- Dataclass front-end: `pre_randomize()` runs before values are read, and on
+  entry to the `with` block for `randomize_with()` (#136).
+  `vdc.solve_order(self.s.x, ...)` orders only `x`, not all of `s` (#203).
+
+Details:
 
 - (#284) - A cross now counts every combination of matching coverpoint bins.
   Previously, when a sampled value fell in more than one bin of a coverpoint
